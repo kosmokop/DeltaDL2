@@ -36,6 +36,7 @@
 namespace adm
 {
 constexpr float kPi   = 3.14159265358979f;
+constexpr double kPiD = 3.14159265358979323846;
 constexpr float kVsat = 13.5f;   // TL082 swing on +/-15 V
 constexpr float kVlogic = 15.0f; // CMOS on +15 V
 
@@ -84,7 +85,7 @@ struct Biquad
     // H(s) = (n2 s^2 + n1 s + n0) / (d2 s^2 + d1 s + d0), bilinear with prewarp at fw.
     void setAnalog (double n2, double n1, double n0, double d2, double d1, double d0, double fs, double fw)
     {
-        double wc = 2 * M_PI * fw;
+        double wc = 2 * kPiD * fw;
         double k  = wc / std::tan (wc / (2 * fs));
         double k2 = k * k;
         double A0 = d2 * k2 + d1 * k + d0;
@@ -363,13 +364,13 @@ struct InputStage
     {
         const double C = 22e-9, Ra = 510, Rb = 3000 + 510;
         // pre: (1 + s Rb C) / (1 + s Ra C)
-        pre.setAnalog (0, Rb * C, 1, 0, Ra * C, 1, fi, 1 / (2 * M_PI * Ra * C));
+        pre.setAnalog (0, Rb * C, 1, 0, Ra * C, 1, fi, 1 / (2 * kPiD * Ra * C));
         // MFB: R1 100k (in), R2 240k (fb), R3 51k, C1 330p (gnd), C2 27p (fb)
         const double R1 = 100e3, R2 = 240e3, R3 = 51e3, C1 = 330e-12, C2 = 27e-12;
         const double d2 = R2 * R3 * C1 * C2;
         const double d1 = C2 * (R2 + R3 + R2 * R3 / R1);
-        mfb.setAnalog (0, 0, -R2 / R1, d2, d1, 1, fi, 1 / (2 * M_PI * std::sqrt (d2)));
-        rc.setLP (float (1 / (2 * M_PI * 510 * 10e-9)), fi);
+        mfb.setAnalog (0, 0, -R2 / R1, d2, d1, 1, fi, 1 / (2 * kPiD * std::sqrt (d2)));
+        rc.setLP (float (1 / (2 * kPiD * 510 * 10e-9)), fi);
     }
     void reset() { pre.reset(); mfb.reset(); rc.reset(); }
 };
@@ -382,10 +383,10 @@ struct OutputStage
     void setup (float fi)
     {
         const double C = 22e-9, Ra = 510, Rb = 3000 + 510;
-        deemph.setAnalog (0, Ra * C, 1, 0, Rb * C, 1, fi, 1 / (2 * M_PI * Ra * C));
-        hpf.setLP (float (1 / (2 * M_PI * 150e3 * 0.1e-6)), fi);
+        deemph.setAnalog (0, Ra * C, 1, 0, Rb * C, 1, fi, 1 / (2 * kPiD * Ra * C));
+        hpf.setLP (float (1 / (2 * kPiD * 150e3 * 0.1e-6)), fi);
         const double R = 22e3, Ca = 680e-12, Cb = 120e-12;
-        sk.setAnalog (0, 0, 1, R * R * Ca * Cb, 2 * R * Cb, 1, fi, 1 / (2 * M_PI * R * std::sqrt (Ca * Cb)));
+        sk.setAnalog (0, 0, 1, R * R * Ca * Cb, 2 * R * Cb, 1, fi, 1 / (2 * kPiD * R * std::sqrt (Ca * Cb)));
     }
     float process (float x) { return sk.process (hpf.hp (deemph.process (x))); }
     void reset() { deemph.reset(); hpf.reset(); sk.reset(); }
@@ -395,18 +396,18 @@ struct FeedbackStage
 {
     OnePole lo, hi, apPlus, apFb, rcOut;
     float fi = 192000;
-    void setup (float f) { fi = f; rcOut.setLP (float (1 / (2 * M_PI * 510 * 22e-9)), fi);
-                           apPlus.setLP (float (1 / (2 * M_PI * 200e3 * 220e-12)), fi);
-                           apFb.setLP   (float (1 / (2 * M_PI * 200e3 * 120e-12)), fi); }
+    void setup (float f) { fi = f; rcOut.setLP (float (1 / (2 * kPiD * 510 * 22e-9)), fi);
+                           apPlus.setLP (float (1 / (2 * kPiD * 200e3 * 220e-12)), fi);
+                           apFb.setLP   (float (1 / (2 * kPiD * 200e3 * 120e-12)), fi); }
     void setEq (float lowKnob, float highKnob)
     {
         // LO: C8 0.1u into R10 2k + RC5 100k log rheostat (0 at CUT)
         const float taper = (std::pow (10.f, 2.f * lowKnob) - 1.f) / 99.f;
         const float Rlo = 2e3f + 100e3f * taper;
-        lo.setLP (float (1 / (2 * M_PI * 0.1e-6 * Rlo)), fi);
+        lo.setLP (float (1 / (2 * kPiD * 0.1e-6 * Rlo)), fi);
         // HI: R12 1.5k + RC6 10k lin (0 at FLAT) into C5 0.01u
         const float Rhi = 1.5e3f + 10e3f * (1.f - highKnob);
-        hi.setLP (float (1 / (2 * M_PI * 0.01e-6 * Rhi)), fi);
+        hi.setLP (float (1 / (2 * kPiD * 0.01e-6 * Rhi)), fi);
     }
     // U37a: inverting R177 200k / (R176 200k || C94 120p), (+) via R175 200k / C75 220p
     float process (float x)
@@ -461,7 +462,7 @@ struct FirOS
         for (int n = 0; n < L; ++n)
         {
             const double m = n - (L - 1) / 2.0;
-            const double sinc = m == 0 ? 2 * fc : std::sin (2 * M_PI * fc * m) / (M_PI * m);
+            const double sinc = m == 0 ? 2 * fc : std::sin (2 * kPiD * fc * m) / (kPiD * m);
             const double r = 2.0 * n / (L - 1) - 1.0;
             const double win = bessel (beta * std::sqrt (std::max (0.0, 1 - r * r))) / bessel (beta);
             h[(size_t) n] = float (sinc * win);

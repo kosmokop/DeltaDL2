@@ -47,7 +47,7 @@ static double rms (const std::vector<float>& x, int a, int b)
 // Goertzel magnitude of frequency f
 static double tone (const std::vector<float>& x, int a, int b, double f, int fs)
 {
-    double w = 2 * M_PI * f / fs, c = 2 * std::cos (w), s1 = 0, s2 = 0;
+    double w = 2 * kPiD * f / fs, c = 2 * std::cos (w), s1 = 0, s2 = 0;
     for (int i = a; i < b; ++i) { double s0 = x[(size_t) i] + c * s1 - s2; s2 = s1; s1 = s0; }
     double re = s1 - s2 * std::cos (w), im = s2 * std::sin (w);
     return 2 * std::sqrt (re * re + im * im) / (b - a);
@@ -66,7 +66,7 @@ int main (int argc, char** argv)
         Engine e; e.prepare (fs, 256); e.p.mix = 1; e.p.tapA = 1; e.p.tapB = 1;
         const int n = fs;
         std::vector<float> L ((size_t) n), R ((size_t) n), oL, oR;
-        for (int i = 0; i < n; ++i) L[(size_t) i] = R[(size_t) i] = 0.25f * std::sin (2 * M_PI * 1000 * i / fs);
+        for (int i = 0; i < n; ++i) L[(size_t) i] = R[(size_t) i] = 0.25f * std::sin (2 * kPiD * 1000 * i / fs);
         auto t0 = std::chrono::steady_clock::now();
         run (e, L, R, oL, oR);
         double secs = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
@@ -88,7 +88,7 @@ int main (int argc, char** argv)
             Engine e; e.prepare (fs, 256); e.p.mix = 1; e.p.tapA = 0;
             const int n = fs / 2;
             std::vector<float> L ((size_t) n), R ((size_t) n), oL, oR;
-            for (int i = 0; i < n; ++i) L[(size_t) i] = R[(size_t) i] = 0.1f * std::sin (2 * M_PI * f * i / fs);
+            for (int i = 0; i < n; ++i) L[(size_t) i] = R[(size_t) i] = 0.1f * std::sin (2 * kPiD * f * i / fs);
             run (e, L, R, oL, oR);
             const double g = tone (oL, n / 2, n, f, fs) / 0.1;
             std::printf ("  %6.0f Hz : %+6.2f dB\n", f, 20 * std::log10 (g));
@@ -105,7 +105,7 @@ int main (int argc, char** argv)
                 const int n = fs / 2 + fs / 4;
                 std::vector<float> L ((size_t) n, 0.f), R ((size_t) n, 0.f), oL, oR;
                 const int t0 = fs / 10;
-                for (int i = 0; i < 48; ++i) L[(size_t) (t0 + i)] = 0.5f * std::sin (M_PI * i / 48.0);
+                for (int i = 0; i < 48; ++i) L[(size_t) (t0 + i)] = 0.5f * std::sin (kPiD * i / 48.0);
                 run (e, L, R, oL, oR);
                 int pk = 0; float mv = 0;
                 for (int i = t0; i < n; ++i) if (std::abs (oL[(size_t) i]) > mv) { mv = std::abs (oL[(size_t) i]); pk = i; }
@@ -138,7 +138,7 @@ int main (int argc, char** argv)
         e.p.progMode = ProgMode::Hold; e.p.program = 15;
         const int n = fs * 8;
         std::vector<float> L ((size_t) n, 0.f), R ((size_t) n, 0.f), oL, oR;
-        for (int i = 0; i < fs / 20; ++i) L[(size_t) i] = R[(size_t) i] = 0.3f * std::sin (2 * M_PI * 440 * i / fs) * (1 - i / (fs / 20.f));
+        for (int i = 0; i < fs / 20; ++i) L[(size_t) i] = R[(size_t) i] = 0.3f * std::sin (2 * kPiD * 440 * i / fs) * (1 - i / (fs / 20.f));
         run (e, L, R, oL, oR);
         const double a = rms (oL, fs, 2 * fs), b = rms (oL, 6 * fs, 7 * fs);
         std::printf ("  1-2 s %.1f dB, 6-7 s %.1f dB\n", 20 * std::log10 (a + 1e-12), 20 * std::log10 (b + 1e-12));

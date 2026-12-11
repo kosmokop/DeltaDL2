@@ -1,0 +1,82 @@
+name: Build
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    name: Windows (VST3 + Standalone + installer)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        id: ver
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then v="${GITHUB_REF#refs/tags/v}"; else v="0.1.0"; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Configure
+        run: cmake -B build -A x64
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $iscc = Get-ChildItem "C:\Program Files*\Inno Setup 6\ISCC.exe" | Select-Object -First 1
+          & $iscc.FullName "/DMyAppVersion=${{ steps.ver.outputs.version }}" installer\ADM2.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ADM2-Windows-Installer
+          path: installer/Output/*.exe
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: installer/Output/*.exe
+
+  macos:
+    name: macOS (VST3 + AU + Standalone, universal)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+
+      - name: Build
+        run: cmake --build build --config Release -- -quiet
+
+      - name: Package
+        run: |
+          cd build/ADM2_artefacts/Release
+          ditto -c -k --keepParent "VST3/ADM-2.vst3" "$GITHUB_WORKSPACE/ADM2-VST3-mac.zip"
+          ditto -c -k --keepParent "AU/ADM-2.component" "$GITHUB_WORKSPACE/ADM2-AU-mac.zip"
+          ditto -c -k --keepParent "Standalone/ADM-2.app" "$GITHUB_WORKSPACE/ADM2-Standalone-mac.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ADM2-macOS
+          path: ADM2-*-mac.zip
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ADM2-*-mac.zip

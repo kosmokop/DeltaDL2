@@ -1,0 +1,6 @@
+build/
+*.user
+.DS_Store
+installer/Output/
+build_t/
+renders/
